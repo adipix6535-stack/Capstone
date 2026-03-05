@@ -66,10 +66,10 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         {/* DISCOUNT RIBBON */}
         {isDiscounted && (
-          <div className="absolute top-0 left-0 bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-br-lg shadow-md z-10">
-            {discountPercent}% OFF
-          </div>
-        )}
+  <div className="absolute top-0 right-0 bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded-br-lg shadow-md z-10">
+    {discountPercent}% OFF
+  </div>
+)}
 
         {/* PRODUCT IMAGE */}
         {product.imageUrl ? (

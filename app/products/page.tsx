@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { collection, getDocs, query, orderBy } from "firebase/firestore";
+import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import ProductCard from "@/components/ProductCard";
 import { Search } from "lucide-react";
@@ -29,6 +29,7 @@ interface Category {
   displayName: string;
   order: number;
   icon?: string;
+  imageUrl?: string;
 }
 
 export default function ProductsPage() {
@@ -40,38 +41,61 @@ export default function ProductsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [showAllCategories, setShowAllCategories] = useState(false);
 
-  // Fetch categories from Firestore - SIMPLIFIED AND DEBUGGED
+  // Fetch categories from Firestore - UPDATED WITH IMAGE SUPPORT
   useEffect(() => {
     async function fetchCategories() {
       console.log("Starting to fetch categories...");
       setCategoriesLoading(true);
       try {
-        // Try without ordering first to debug
         const categoriesRef = collection(db, "categories");
         console.log("Categories reference created");
 
         const snapshot = await getDocs(categoriesRef);
         console.log("Categories snapshot received:", snapshot.docs.length, "documents");
 
+        // DEBUG: Log all category data
+        snapshot.docs.forEach((doc, index) => {
+          const data = doc.data();
+          console.log(`Category ${index + 1}:`, {
+            id: doc.id,
+            name: data.name,
+            displayName: data.displayName,
+            imageUrl: data.imageUrl,
+            hasImageUrl: !!data.imageUrl,
+            allFields: Object.keys(data)
+          });
+        });
+
         const categoryList: Category[] = [];
 
         snapshot.docs.forEach((doc) => {
           const data = doc.data();
-          console.log("Category document data:", {
-            id: doc.id,
-            data: data
-          });
+          const categoryName = data.name || "";
+          
+          // Generate placeholder image based on category name if no image exists
+          const placeholderImages: Record<string, string> = {
+            "Xerox Papers": "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop",
+            "Manuals": "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=400&h=400&fit=crop",
+            "Files": "https://images.unsplash.com/photo-1516733968668-dbdce39c4651?w-400&h=400&fit=crop",
+            "Stationery": "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop",
+            "Stamps": "https://images.unsplash.com/photo-1593081891731-fda0877988da?w=400&h=400&fit=crop",
+            "Books": "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=400&fit=crop",
+            "Pens": "https://images.unsplash.com/photo-1583484963886-cfe2bff2945f?w=400&h=400&fit=crop",
+            "Notebooks": "https://images.unsplash.com/photo-1568667256549-094345857637?w=400&h=400&fit=crop",
+            "Office Supplies": "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop",
+          };
 
           categoryList.push({
             id: doc.id,
-            name: data.name || "",
-            displayName: data.displayName || data.name || "Uncategorized",
+            name: categoryName,
+            displayName: data.displayName || categoryName || "Uncategorized",
             order: data.order || 0,
-            icon: data.icon
+            icon: data.icon,
+            imageUrl: data.imageUrl || placeholderImages[categoryName] || "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop"
           });
         });
 
-        console.log("Processed categories list:", categoryList);
+        console.log("Processed categories list with images:", categoryList);
 
         // Sort by order if order field exists
         if (categoryList.some(cat => cat.order !== 0)) {
@@ -81,13 +105,36 @@ export default function ProductsPage() {
         setCategories(categoryList);
       } catch (error) {
         console.error("Failed to fetch categories:", error);
-        // Add fallback categories for testing
-        console.log("Using fallback categories for testing");
+        // Add fallback categories with images for testing
         setCategories([
-          { id: "1", name: "fruits", displayName: "Fruits", order: 1 },
-          { id: "2", name: "vegetables", displayName: "Vegetables", order: 2 },
-          { id: "3", name: "dairy", displayName: "Dairy", order: 3 },
-          { id: "4", name: "bakery", displayName: "Bakery", order: 4 },
+          { 
+            id: "1", 
+            name: "Xerox Papers", 
+            displayName: "Xerox Papers", 
+            order: 1,
+            imageUrl: "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop"
+          },
+          { 
+            id: "2", 
+            name: "Manuals", 
+            displayName: "Manuals", 
+            order: 2,
+            imageUrl: "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=400&h=400&fit=crop"
+          },
+          { 
+            id: "3", 
+            name: "Files", 
+            displayName: "Files", 
+            order: 3,
+            imageUrl: "https://images.unsplash.com/photo-1516733968668-dbdce39c4651?w=400&h=400&fit=crop"
+          },
+          { 
+            id: "4", 
+            name: "Stationery", 
+            displayName: "Stationery", 
+            order: 4,
+            imageUrl: "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop"
+          },
         ]);
       }
       setCategoriesLoading(false);
@@ -96,16 +143,21 @@ export default function ProductsPage() {
     fetchCategories();
   }, []);
 
-  // Fetch products from Firestore
+  // Fetch products from Firestore - WITH DEBUG LOGGING
   useEffect(() => {
     async function fetchProducts() {
       setLoading(true);
       try {
         const snapshot = await getDocs(collection(db, "products"));
+        
+        console.log("Products snapshot received:", snapshot.docs.length, "documents");
 
         const productList: Product[] = snapshot.docs.map((doc) => {
           const data = doc.data();
           const price = data.price || 0;
+
+          // DEBUG: Log product image URLs
+          console.log(`Product: ${data.name}, Image URL: ${data.imageUrl}`);
 
           let originalPrice;
           if (data.originalPrice !== undefined && data.originalPrice > price) {
@@ -128,6 +180,15 @@ export default function ProductsPage() {
           };
         });
 
+        console.log("Total products loaded:", productList.length);
+        if (productList.length > 0) {
+          console.log("Sample product:", {
+            name: productList[0].name,
+            imageUrl: productList[0].imageUrl,
+            category: productList[0].category
+          });
+        }
+        
         setProducts(productList);
       } catch (error) {
         console.error("Failed to fetch products:", error);
@@ -170,12 +231,48 @@ export default function ProductsPage() {
 
   // Create default categories if none are loaded
   const displayCategories = categories.length > 0 ? categories : [
-    { id: "fruits", name: "fruits", displayName: "Fruits", order: 1 },
-    { id: "vegetables", name: "vegetables", displayName: "Vegetables", order: 2 },
-    { id: "dairy", name: "dairy", displayName: "Dairy", order: 3 },
-    { id: "bakery", name: "bakery", displayName: "Bakery", order: 4 },
-    { id: "beverages", name: "beverages", displayName: "Beverages", order: 5 },
-    { id: "snacks", name: "snacks", displayName: "Snacks", order: 6 },
+    { 
+      id: "Xerox Papers", 
+      name: "Xerox Papers", 
+      displayName: "Xerox Papers", 
+      order: 1,
+      imageUrl: "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop" 
+    },
+    { 
+      id: "Manuals", 
+      name: "Manuals", 
+      displayName: "Manuals", 
+      order: 2,
+      imageUrl: "https://images.unsplash.com/photo-1512820790803-83ca734da794?w=400&h=400&fit=crop" 
+    },
+    { 
+      id: "Files", 
+      name: "Files", 
+      displayName: "Files", 
+      order: 3,
+      imageUrl: "https://images.unsplash.com/photo-1516733968668-dbdce39c4651?w=400&h=400&fit=crop" 
+    },
+    { 
+      id: "Stationery", 
+      name: "Stationery", 
+      displayName: "Stationery", 
+      order: 4,
+      imageUrl: "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop" 
+    },
+    { 
+      id: "Stamps", 
+      name: "Stamps", 
+      displayName: "Stamps", 
+      order: 5,
+      imageUrl: "https://images.unsplash.com/photo-1593081891731-fda0877988da?w=400&h=400&fit=crop" 
+    },
+    { 
+      id: "Books", 
+      name: "Books", 
+      displayName: "Books", 
+      order: 6,
+      imageUrl: "https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=400&fit=crop" 
+    },
   ];
 
   // Visible categories (show all or first 6)
@@ -189,8 +286,14 @@ export default function ProductsPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Handle image error
+  const handleImageError = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const target = e.target as HTMLImageElement;
+    target.src = "https://images.unsplash.com/photo-1581094794329-c8112a89af12?w=400&h=400&fit=crop";
+    target.onerror = null; // Prevent infinite loop
+  };
+
   return (
-    // No change here, container is responsive
     <div className="min-h-screen bg-white">
       {/* Search and Categories Header */}
       <div className="bg-white border-b border-gray-200 sticky top-0 z-20">
@@ -224,7 +327,7 @@ export default function ProductsPage() {
                 All ({products.length})
               </button>
 
-              {/* Dynamic categories */}
+              {/* Dynamic categories with images */}
               {visibleCategories.map((category) => {
                 const productCount = getProductCountForCategory(category.id);
 
@@ -238,6 +341,15 @@ export default function ProductsPage() {
                         : "bg-gray-100 text-gray-700 hover:bg-gray-200"
                     }`}
                   >
+                    {/* Category image */}
+                    {category.imageUrl && (
+                      <img 
+                        src={category.imageUrl} 
+                        alt={category.displayName}
+                        className="w-4 h-4 rounded-full object-cover"
+                        onError={handleImageError}
+                      />
+                    )}
                     {category.icon && <span>{category.icon}</span>}
                     {category.displayName}
                     <span className={`text-xs ${selectedCategory === category.id ? 'text-green-100' : 'text-gray-500'}`}>
@@ -299,7 +411,6 @@ export default function ProductsPage() {
                 )}
               </div>
             ) : (
-              // CRITICAL FIX: The grid is already responsive and will automatically use ProductCard's w-full
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
                 {filteredProducts.map((product) => {
                   // Find category name for this product
@@ -321,6 +432,16 @@ export default function ProductsPage() {
           </>
         )}
       </div>
+
+      {/* Debug Info (only in development) */}
+      {process.env.NODE_ENV === 'development' && (
+        <div className="fixed bottom-4 right-4 bg-black bg-opacity-75 text-white p-2 rounded-lg text-xs max-w-xs">
+          <div>Products: {products.length}</div>
+          <div>Categories: {categories.length}</div>
+          <div>Filtered: {filteredProducts.length}</div>
+          <div>Selected: {selectedCategory}</div>
+        </div>
+      )}
     </div>
   );
 }
@@ -328,7 +449,6 @@ export default function ProductsPage() {
 // Loading Skeleton Component
 function ProductGridSkeleton() {
   return (
-    // CRITICAL FIX: The grid is already responsive and will fill width appropriately
     <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
       {[...Array(10)].map((_, i) => (
         <div key={i} className="bg-white rounded-lg border border-gray-200 overflow-hidden">
@@ -339,7 +459,7 @@ function ProductGridSkeleton() {
             </div>
           </div>
 
-          <div className="p-2 sm:p-3"> {/* CRITICAL FIX: Reduced mobile padding to p-2 */}
+          <div className="p-2 sm:p-3">
             <div className="h-3 bg-gray-200 rounded mb-1.5 animate-pulse"></div>
             <div className="h-2.5 bg-gray-200 rounded w-4/5 mb-2 animate-pulse"></div>
 

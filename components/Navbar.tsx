@@ -52,8 +52,7 @@ export default function Navbar() {
     <nav className="w-full bg-white shadow-md fixed top-0 left-0 z-50">
       <div className="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
         <Link href="/products" className="text-2xl font-bold text-green-600">
-          My Grocery Store
-        </Link>
+         UNIDOCS        </Link>
 
         <div className="flex items-center gap-4">
           {/* Cart Button */}
